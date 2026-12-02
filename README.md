@@ -53,6 +53,12 @@ If you run Fedora 35 or newer, you can install the [officially maintained Fedora
 sudo dnf install hexyl
 ```
 
+### On openSUSE
+
+```
+sudo zypper install hexyl
+```
+
 ### On Arch Linux
 
 You can install `hexyl` from [the official package repository](https://archlinux.org/packages/extra/x86_64/hexyl/):
