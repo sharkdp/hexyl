@@ -693,7 +693,7 @@ impl<'a, Writer: Write> Printer<'a, Writer> {
 
                 writeln!(self.writer, "unsigned char {}[] = {{", var_name)?;
 
-                let total_bytes = self.print_bytes_in_include_style(&mut buf)?;
+                let total_bytes = self.print_bytes_in_include_style(&mut buf, true)?;
 
                 writeln!(self.writer, "}};")?;
                 writeln!(
@@ -704,7 +704,7 @@ impl<'a, Writer: Write> Printer<'a, Writer> {
                 return Ok(());
             }
             IncludeMode::Stdin | IncludeMode::Slice => {
-                self.print_bytes_in_include_style(&mut buf)?;
+                self.print_bytes_in_include_style(&mut buf, false)?;
                 return Ok(());
             }
             IncludeMode::Off => {}
@@ -856,6 +856,7 @@ impl<'a, Writer: Write> Printer<'a, Writer> {
     fn print_bytes_in_include_style<Reader: Read>(
         &mut self,
         buf: &mut BufReader<Reader>,
+        emit_empty_array_placeholder: bool,
     ) -> Result<usize, io::Error> {
         let mut buffer = [0; 1024];
         let mut total_bytes = 0;
@@ -884,6 +885,11 @@ impl<'a, Writer: Write> Printer<'a, Writer> {
                 }
                 Err(e) => return Err(e),
             }
+        }
+        if emit_empty_array_placeholder && total_bytes == 0 {
+            // Standard C requires storage for the array. The reported length
+            // remains zero, because this placeholder is not input data.
+            write!(self.writer, "  0x00")?;
         }
         writeln!(self.writer)?;
         Ok(total_bytes)

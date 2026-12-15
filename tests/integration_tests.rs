@@ -63,6 +63,15 @@ mod basic {
     }
 
     #[test]
+    fn empty_file_in_include_mode_has_zero_logical_length() {
+        hexyl()
+            .args(["--include", "empty"])
+            .assert()
+            .success()
+            .stdout("unsigned char empty[] = {\n  0x00\n};\nunsigned int empty_len = 0;\n");
+    }
+
+    #[test]
     fn prints_warning_on_empty_content() {
         hexyl()
         .arg("empty")
