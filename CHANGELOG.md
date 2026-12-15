@@ -1,3 +1,10 @@
+# Unreleased
+
+## Bugfixes
+
+- Generate valid C with `--include` for empty input files (@AryaSingh22)
+
+
 # v0.17.0
 
 ## Features
