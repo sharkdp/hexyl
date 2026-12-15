@@ -568,12 +568,12 @@ fn print_color_table() -> io::Result<()> {
 
     // ASCII printable
     stdout.write_all(COLOR_ASCII_PRINTABLE.as_bytes())?;
-    writeln!(stdout, "a ASCII printable characters (0x20 - 0x7E)")?;
+    writeln!(stdout, "a ASCII graphic characters (0x21 - 0x7E)")?;
     stdout.write_all(COLOR_RESET.as_bytes())?;
 
     // ASCII whitespace
     stdout.write_all(COLOR_ASCII_WHITESPACE.as_bytes())?;
-    writeln!(stdout, "_ ASCII whitespace (0x09 - 0x0D, 0x20)")?;
+    writeln!(stdout, "_ ASCII whitespace (0x09, 0x0A, 0x0C, 0x0D, 0x20)")?;
     stdout.write_all(COLOR_RESET.as_bytes())?;
 
     // ASCII other
