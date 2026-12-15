@@ -1,3 +1,10 @@
+# Unreleased
+
+## Bugfixes
+
+- Generate valid C for `--include` file names that are C keywords (@AryaSingh22)
+
+
 # v0.17.0
 
 ## Features

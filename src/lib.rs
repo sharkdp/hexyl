@@ -691,6 +691,74 @@ impl<'a, Writer: Write> Printer<'a, Writer> {
                     .map(|c| if c.is_alphanumeric() { c } else { '_' })
                     .collect::<String>();
 
+                // Prefix ISO C keywords so the generated declarations remain valid.
+                let var_name = if matches!(
+                    var_name.as_str(),
+                    "alignas"
+                        | "alignof"
+                        | "auto"
+                        | "bool"
+                        | "break"
+                        | "case"
+                        | "char"
+                        | "const"
+                        | "constexpr"
+                        | "continue"
+                        | "default"
+                        | "do"
+                        | "double"
+                        | "else"
+                        | "enum"
+                        | "extern"
+                        | "false"
+                        | "float"
+                        | "for"
+                        | "goto"
+                        | "if"
+                        | "inline"
+                        | "int"
+                        | "long"
+                        | "nullptr"
+                        | "register"
+                        | "restrict"
+                        | "return"
+                        | "short"
+                        | "signed"
+                        | "sizeof"
+                        | "static"
+                        | "static_assert"
+                        | "struct"
+                        | "switch"
+                        | "thread_local"
+                        | "true"
+                        | "typedef"
+                        | "typeof"
+                        | "typeof_unqual"
+                        | "union"
+                        | "unsigned"
+                        | "void"
+                        | "volatile"
+                        | "while"
+                        | "_Alignas"
+                        | "_Alignof"
+                        | "_Atomic"
+                        | "_BitInt"
+                        | "_Bool"
+                        | "_Complex"
+                        | "_Decimal32"
+                        | "_Decimal64"
+                        | "_Decimal128"
+                        | "_Generic"
+                        | "_Imaginary"
+                        | "_Noreturn"
+                        | "_Static_assert"
+                        | "_Thread_local"
+                ) {
+                    format!("hexyl_{var_name}")
+                } else {
+                    var_name
+                };
+
                 writeln!(self.writer, "unsigned char {}[] = {{", var_name)?;
 
                 let total_bytes = self.print_bytes_in_include_style(&mut buf)?;
@@ -1087,6 +1155,25 @@ mod tests {
 "
         .to_owned();
         assert_print_all_output(input, expected_string);
+    }
+
+    #[test]
+    fn include_mode_avoids_c_keywords() {
+        for filename in ["static", "int", "_Bool", "typeof_unqual"] {
+            let mut output = Vec::new();
+            let mut printer = PrinterBuilder::new(&mut output)
+                .include_mode(IncludeMode::File(filename.to_owned()))
+                .build();
+
+            printer.print_all(io::Cursor::new(b"a")).unwrap();
+
+            assert_eq!(
+                str::from_utf8(&output).unwrap(),
+                format!(
+                    "unsigned char hexyl_{filename}[] = {{\n  0x61\n}};\nunsigned int hexyl_{filename}_len = 1;\n"
+                )
+            );
+        }
     }
 
     #[test]
