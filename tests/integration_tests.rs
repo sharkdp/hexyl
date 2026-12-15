@@ -77,6 +77,32 @@ mod basic {
     }
 }
 
+#[test]
+fn color_table_matches_ascii_boundary_display() {
+    hexyl()
+        .arg("--print-color-table")
+        .assert()
+        .success()
+        .stdout(predicates::str::contains(
+            "ASCII graphic characters (0x21 - 0x7E)",
+        ))
+        .stdout(predicates::str::contains(
+            "ASCII whitespace (0x09, 0x0A, 0x0C, 0x0D, 0x20)",
+        ));
+
+    hexyl()
+        .args([
+            "--color=never",
+            "--border=none",
+            "--no-position",
+            "--panels=1",
+        ])
+        .write_stdin(&b"\t\n\x0b\x0c\r !~"[..])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("__•__ !~"));
+}
+
 mod length {
     use super::hexyl;
 
