@@ -1,3 +1,10 @@
+# Unreleased
+
+## Bugfixes
+
+- Make the ASCII ranges in `--print-color-table` match the viewer, see #229 (@gavloz-dev)
+
+
 # v0.17.0
 
 ## Features
