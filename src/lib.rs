@@ -34,9 +34,9 @@ pub enum IncludeMode {
 #[derive(Copy, Clone, Debug, Default, ValueEnum)]
 #[non_exhaustive]
 pub enum CharacterTable {
-    /// Show printable ASCII characters as-is, '⋄' for NULL bytes, ' ' for
+    /// Show printable 7-bit ASCII characters as-is, '⋄' for NULL bytes, ' ' for
     /// space, '_' for other ASCII whitespace, '•' for other ASCII characters,
-    /// and '×' for non-ASCII bytes.
+    /// and '×' for non-ASCII bytes (0x80–0xFF).
     #[default]
     Default,
 
