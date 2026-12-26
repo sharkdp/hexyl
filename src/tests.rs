@@ -154,3 +154,21 @@ fn test_parse_byte_offset() {
         }
     );
 }
+
+#[test]
+fn rejects_invalid_character_tables() {
+    for invalid in ["not JSON", "{}", "[]"] {
+        assert!(parse_character_table(invalid).is_err());
+    }
+    for size in [255, 257] {
+        let json = serde_json::to_string(&vec!["."; size]).unwrap();
+        assert!(parse_character_table(&json).is_err());
+    }
+    for entry in [
+        "", "ab", "\n", "\x1b", "\u{0301}", "界", "\u{2028}", "\u{2029}",
+    ] {
+        let mut table = vec!["."; 256];
+        table[42] = entry;
+        assert!(parse_character_table(&serde_json::to_string(&table).unwrap()).is_err());
+    }
+}

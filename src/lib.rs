@@ -274,6 +274,7 @@ pub struct PrinterBuilder<'a, Writer: Write> {
     base: Base,
     endianness: Endianness,
     character_table: CharacterTable,
+    custom_character_table: Option<Vec<String>>,
     include_mode: IncludeMode,
     color_scheme: ColorScheme,
 }
@@ -292,6 +293,7 @@ impl<'a, Writer: Write> PrinterBuilder<'a, Writer> {
             base: Base::Hexadecimal,
             endianness: Endianness::Big,
             character_table: CharacterTable::Default,
+            custom_character_table: None,
             include_mode: IncludeMode::Off,
             color_scheme: ColorScheme::Default,
         }
@@ -344,6 +346,15 @@ impl<'a, Writer: Write> PrinterBuilder<'a, Writer> {
 
     pub fn character_table(mut self, character_table: CharacterTable) -> Self {
         self.character_table = character_table;
+        self.custom_character_table = None;
+        self
+    }
+
+    /// Map each byte to a character in the right-hand panel, indexed by byte value.
+    /// Callers should supply only printable, single-column characters.
+    pub fn custom_character_table(mut self, table: [char; 256]) -> Self {
+        self.character_table = CharacterTable::Default;
+        self.custom_character_table = Some(table.into_iter().map(String::from).collect());
         self
     }
 
@@ -376,9 +387,11 @@ impl<'a, Writer: Write> PrinterBuilder<'a, Writer> {
                     Base::Hexadecimal => format!("{i:02x}"),
                 })
                 .collect(),
-            byte_char_panel: (0u8..=u8::MAX)
-                .map(|i| format!("{}", Byte(i).as_char(self.character_table)))
-                .collect(),
+            byte_char_panel: self.custom_character_table.unwrap_or_else(|| {
+                (0u8..=u8::MAX)
+                    .map(|i| format!("{}", Byte(i).as_char(self.character_table)))
+                    .collect()
+            }),
             byte_hex_panel_g: (0u8..=u8::MAX).map(|i| format!("{i:02x}")).collect(),
             squeezer: if self.use_squeeze {
                 Squeezer::Ignore
@@ -387,6 +400,8 @@ impl<'a, Writer: Write> PrinterBuilder<'a, Writer> {
             },
             display_offset: 0,
             panels: self.panels,
+            // Keep the squeeze marker independent of custom character mappings.
+            squeeze_marker: Byte(b'*').as_char(self.character_table),
             squeeze_byte: 0x00,
             group_size: self.group_size,
             base_digits: match self.base {
@@ -420,6 +435,7 @@ pub struct Printer<'a, Writer: Write> {
     display_offset: u64,
     /// The number of panels to draw.
     panels: u64,
+    squeeze_marker: char,
     squeeze_byte: usize,
     /// The number of octets per group.
     group_size: u8,
@@ -596,8 +612,7 @@ impl<'a, Writer: Write> Printer<'a, Writer> {
                     if self.show_color {
                         self.writer.write_all(COLOR_OFFSET.as_bytes())?;
                     }
-                    self.writer
-                        .write_all(self.byte_char_panel[b'*' as usize].as_bytes())?;
+                    write!(self.writer, "{}", self.squeeze_marker)?;
                     if self.show_color {
                         self.writer.write_all(COLOR_RESET.as_bytes())?;
                     }

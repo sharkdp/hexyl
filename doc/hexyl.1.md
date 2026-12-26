@@ -94,6 +94,11 @@ _FILE_
         - **ascii**
         - **none**
 
+**\--character-table-file** _FILE_
+:   Read a JSON array of 256 strings from _FILE_, ordered from byte 0x00 to 0xff.
+    Each string must contain one Unicode character that occupies one terminal
+    column. This option cannot be combined with **\--character-table**.
+
 **-o**, **\--display-offset** _N_
 :   Add _N_ bytes to the displayed file position.
     The _N_ argument can also include a unit (see **\--length** for details).
@@ -107,6 +112,10 @@ _FILE_
 :   Prints version information.
 
 # ENVIRONMENT VARIABLES
+
+**HEXYL_CHARACTER_TABLE_FILE**
+:   Path to a custom character table. Either **\--character-table** or
+    **\--character-table-file** on the command line overrides this variable.
 
 **hexyl** colors can be configured via environment variables. The variables used are as follows:
 

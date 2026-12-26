@@ -1,3 +1,10 @@
+# Unreleased
+
+## Features
+
+- Load custom character tables from JSON with `--character-table-file` or `HEXYL_CHARACTER_TABLE_FILE`, see #307 (@sraizada42)
+
+
 # v0.17.0
 
 ## Features
