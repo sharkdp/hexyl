@@ -16,6 +16,7 @@ use const_format::formatcp;
 use thiserror::Error as ThisError;
 
 use terminal_size::terminal_size;
+use unicode_width::UnicodeWidthChar;
 
 use hexyl::{
     Base, BorderStyle, CharacterTable, ColorScheme, Endianness, IncludeMode, Input, PrinterBuilder,
@@ -136,9 +137,14 @@ struct Opt {
     )]
     characters: (),
 
-    /// Defines how bytes are mapped to characters.
-    #[arg(long, value_enum, default_value_t, value_name("FORMAT"))]
-    character_table: CharacterTable,
+    /// Select a built-in mapping from bytes to characters.
+    #[arg(long, value_enum, value_name("FORMAT"))]
+    character_table: Option<CharacterTable>,
+
+    /// Load a JSON array of 256 single-column characters indexed by byte value.
+    /// HEXYL_CHARACTER_TABLE_FILE applies when neither table option is given.
+    #[arg(long, value_name("FILE"), conflicts_with("character_table"))]
+    character_table_file: Option<PathBuf>,
 
     /// Defines the color scheme for the characters.
     #[arg(long, value_enum, default_value_t, value_name("FORMAT"))]
@@ -264,6 +270,19 @@ impl From<GroupSize> for u8 {
             GroupSize::Eight => 8,
         }
     }
+}
+
+fn parse_character_table(json: &str) -> Result<[char; 256]> {
+    let chars: Vec<char> = serde_json::from_str(json)?;
+    let table: [char; 256] = chars
+        .try_into()
+        .map_err(|chars: Vec<char>| anyhow!("expected 256 characters, found {}", chars.len()))?;
+    for (byte, ch) in table.iter().enumerate() {
+        if ch.width() != Some(1) || matches!(ch, '\u{2028}' | '\u{2029}') {
+            bail!("character for byte 0x{byte:02x} must occupy one terminal column");
+        }
+    }
+    Ok(table)
 }
 
 fn run() -> Result<()> {
@@ -467,8 +486,6 @@ fn run() -> Result<()> {
         opt.endianness
     };
 
-    let character_table = opt.character_table;
-
     let color_scheme = opt.color_scheme;
 
     let mut stdout = BufWriter::new(io::stdout().lock());
@@ -498,7 +515,7 @@ fn run() -> Result<()> {
         false => IncludeMode::Off,
     };
 
-    let mut printer = PrinterBuilder::new(&mut stdout)
+    let builder = PrinterBuilder::new(&mut stdout)
         .show_color(show_color)
         .show_char_panel(show_char_panel)
         .show_position_panel(show_position_panel)
@@ -508,10 +525,25 @@ fn run() -> Result<()> {
         .group_size(group_size)
         .with_base(base)
         .endianness(endianness)
-        .character_table(character_table)
         .include_mode(include_mode)
-        .color_scheme(color_scheme)
-        .build();
+        .color_scheme(color_scheme);
+
+    let mut printer = if let Some(table) = opt.character_table {
+        builder.character_table(table)
+    } else if let Some(path) = opt.character_table_file.or_else(|| {
+        std::env::var_os("HEXYL_CHARACTER_TABLE_FILE")
+            .filter(|p| !p.is_empty())
+            .map(PathBuf::from)
+    }) {
+        let json = std::fs::read_to_string(&path)
+            .with_context(|| format!("failed to read character table {}", path.display()))?;
+        let table = parse_character_table(&json)
+            .with_context(|| format!("invalid character table {}", path.display()))?;
+        builder.custom_character_table(table)
+    } else {
+        builder
+    }
+    .build();
     printer.display_offset(skip_offset + display_offset);
     printer.print_all(&mut reader).map_err(|e| anyhow!(e))?;
 

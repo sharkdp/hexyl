@@ -2,7 +2,8 @@ use assert_cmd::Command;
 
 fn hexyl() -> Command {
     let mut cmd = Command::new(assert_cmd::cargo_bin!("hexyl"));
-    cmd.current_dir("tests/examples");
+    cmd.current_dir("tests/examples")
+        .env_remove("HEXYL_CHARACTER_TABLE_FILE");
     cmd
 }
 trait PrettyAssert<S>
@@ -960,5 +961,66 @@ mod colors {
             .assert()
             .success()
             .stdout(expected);
+    }
+}
+
+mod custom_character_table {
+    use super::hexyl;
+    use predicates::{prelude::PredicateBooleanExt, str::contains};
+
+    const TABLE: &str = "character-table.json";
+    const ENV: &str = "HEXYL_CHARACTER_TABLE_FILE";
+
+    #[test]
+    fn file_and_environment_map_byte_values() {
+        for cmd in [
+            hexyl().env(ENV, TABLE),
+            hexyl()
+                .env(ENV, "missing")
+                .arg("--character-table-file")
+                .arg(TABLE),
+        ] {
+            cmd.arg("--color=never")
+                .write_stdin([0, b'A', 255])
+                .assert()
+                .success()
+                .stdout(contains("00 41 ff").and(contains("│αβΩ")));
+        }
+    }
+
+    #[test]
+    fn explicit_preset_overrides_environment() {
+        hexyl()
+            .env(ENV, "missing")
+            .args(["--character-table=ascii", "--color=never"])
+            .write_stdin([0, b'A', 255])
+            .assert()
+            .success()
+            .stdout(contains("│.A."));
+    }
+
+    #[test]
+    fn rejects_missing_file_and_conflicting_flags() {
+        hexyl()
+            .arg("--character-table-file=missing")
+            .assert()
+            .failure()
+            .stderr(contains("missing"));
+        hexyl()
+            .args(["--character-table=ascii", "--character-table-file", TABLE])
+            .assert()
+            .failure()
+            .stderr(contains("cannot be used with"));
+    }
+
+    #[test]
+    fn squeeze_marker_is_not_a_mapped_byte() {
+        hexyl()
+            .env(ENV, TABLE)
+            .args(["--no-position", "--color=never"])
+            .write_stdin([0; 64])
+            .assert()
+            .success()
+            .stdout(contains("│* "));
     }
 }
